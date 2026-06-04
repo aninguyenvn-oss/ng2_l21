@@ -314,6 +314,9 @@
   .grid-cell.hit { background:rgba(232,64,64,0.5)!important; border-color:rgba(232,64,64,0.75)!important; cursor:default!important; }
   .grid-cell.miss { background:rgba(25,55,90,0.45)!important; border-color:rgba(80,130,180,0.3)!important; cursor:default!important; }
   .grid-cell.powerup-collected { background:rgba(245,200,66,0.22)!important; }
+  .grid-cell.radar-peek-ship { background:rgba(232,64,64,0.3)!important; border-color:rgba(232,64,64,0.6)!important; animation:radar-pulse 1s ease-in-out infinite; }
+  .grid-cell.radar-peek-empty { background:rgba(100,200,255,0.15)!important; border-color:rgba(100,200,255,0.4)!important; animation:radar-pulse 1s ease-in-out infinite; }
+  @keyframes radar-pulse { 0%,100%{opacity:1} 50%{opacity:0.55} }
 
   /* ===== MODALS ===== */
   .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:200; align-items:center; justify-content:center; backdrop-filter:blur(6px); }
@@ -538,6 +541,69 @@
             <button onclick="changePuCount('extraturn',-1)">−</button>
             <span class="step-val" id="pu-extraturn-val">1</span>
             <button onclick="changePuCount('extraturn',1)">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pu-card active" id="pu-card-radar">
+        <div class="pu-card-top">
+          <div class="pu-toggle-wrap">
+            <label class="toggle-switch">
+              <input type="checkbox" id="pu-radar" checked onchange="togglePuCard('radar')">
+              <span class="toggle-slider"></span>
+            </label>
+            <span class="pu-name">🔍 Radar</span>
+          </div>
+        </div>
+        <div class="pu-desc">Reveals 3 random hidden cells on the enemy's grid until the attacker's next shot.</div>
+        <div class="pu-count-row">
+          <span class="pu-count-label">Hidden per team:</span>
+          <div class="stepper">
+            <button onclick="changePuCount('radar',-1)">−</button>
+            <span class="step-val" id="pu-radar-val">1</span>
+            <button onclick="changePuCount('radar',1)">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pu-card active" id="pu-card-repair">
+        <div class="pu-card-top">
+          <div class="pu-toggle-wrap">
+            <label class="toggle-switch">
+              <input type="checkbox" id="pu-repair" checked onchange="togglePuCard('repair')">
+              <span class="toggle-slider"></span>
+            </label>
+            <span class="pu-name">🔧 Repair</span>
+          </div>
+        </div>
+        <div class="pu-desc">Defender restores 1 random previously-hit ship cell back to undamaged.</div>
+        <div class="pu-count-row">
+          <span class="pu-count-label">Hidden per team:</span>
+          <div class="stepper">
+            <button onclick="changePuCount('repair',-1)">−</button>
+            <span class="step-val" id="pu-repair-val">1</span>
+            <button onclick="changePuCount('repair',1)">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pu-card active" id="pu-card-doublestrike">
+        <div class="pu-card-top">
+          <div class="pu-toggle-wrap">
+            <label class="toggle-switch">
+              <input type="checkbox" id="pu-doublestrike" checked onchange="togglePuCard('doublestrike')">
+              <span class="toggle-slider"></span>
+            </label>
+            <span class="pu-name">⚡ Double Strike</span>
+          </div>
+        </div>
+        <div class="pu-desc">The game randomly fires 2 extra shots at the defender's grid — pure chaos!</div>
+        <div class="pu-count-row">
+          <span class="pu-count-label">Hidden per team:</span>
+          <div class="stepper">
+            <button onclick="changePuCount('doublestrike',-1)">−</button>
+            <span class="step-val" id="pu-doublestrike-val">1</span>
+            <button onclick="changePuCount('doublestrike',1)">+</button>
           </div>
         </div>
       </div>
@@ -1367,10 +1433,18 @@ function startGame() {
 
   // Power-ups
   const powerups = [];
-  ['bomb','shield','extraturn'].forEach(name => {
+  ['bomb','shield','extraturn','radar','repair','doublestrike'].forEach(name => {
     if (document.getElementById(`pu-${name}`).checked) {
       const cnt = parseInt(document.getElementById(`pu-${name}-val`).textContent) || 1;
-      for (let i=0;i<cnt;i++) powerups.push({ type:name, icon: name==='bomb'?'💣':name==='shield'?'🛡️':'🔄', label: name==='bomb'?'Bomb':name==='shield'?'Shield':'Extra Turn' });
+      const meta = {
+        bomb:        { icon:'💣', label:'Bomb' },
+        shield:      { icon:'🛡️', label:'Shield' },
+        extraturn:   { icon:'🔄', label:'Extra Turn' },
+        radar:       { icon:'🔍', label:'Radar' },
+        repair:      { icon:'🔧', label:'Repair' },
+        doublestrike:{ icon:'⚡', label:'Double Strike' },
+      }[name];
+      for (let i=0;i<cnt;i++) powerups.push({ type:name, ...meta });
     }
   });
   if (shipSizes.reduce((a,b)=>a+b,0) + powerups.length > 25) { showToast('⚠️ Ships + power-ups exceed 5×5 grid!'); return; }
@@ -1394,8 +1468,10 @@ function startGame() {
     pendingAttack:null,
     extraTurnQueued:false,
     pendingBombCenter:null, pendingBombDefender:null,
+    pendingDoubleStrike:null,  // {defenderIdx}
+    radarPeeked:null,          // {defenderIdx, keys:[...]}
     log:[],
-    phase:'idle', // idle | picking-cell
+    phase:'idle',
     pickingDefenderIdx:null,
   };
 
@@ -1503,8 +1579,12 @@ function renderGameScreen() {
               let cls='grid-cell', icon='';
               if(cell.hit){
                 if(cell.type==='ship'){cls+=' hit';icon='💥';}
-                else if(['bomb','shield','extraturn'].includes(cell.type)){cls+=' powerup-collected';icon=cell.type==='bomb'?'💣':cell.type==='shield'?'🛡️':'🔄';}
+                else if(['bomb','shield','extraturn','radar','repair','doublestrike'].includes(cell.type)){cls+=' powerup-collected';icon=cell.type==='bomb'?'💣':cell.type==='shield'?'🛡️':cell.type==='extraturn'?'🔄':cell.type==='radar'?'🔍':cell.type==='repair'?'🔧':'⚡';}
                 else{cls+=' miss';icon='〇';}
+              } else if(G.radarPeeked && G.radarPeeked.defenderIdx===tidx && G.radarPeeked.keys.includes(key)){
+                // Radar reveal — temporary highlight
+                cls += cell.type==='ship' ? ' radar-peek-ship' : ' radar-peek-empty';
+                icon = cell.type==='ship' ? '🚨' : '✦';
               }
               // clickable: any enemy cell not yet hit, on any enemy grid, when it's your turn
               const clickable = !isMyTurn && team.alive && currentTeam.alive && !cell.hit;
@@ -1600,6 +1680,7 @@ function judgeResult(pass) {
   if(!pass){
     addLog(`❌ ${G.teams[G.pendingAttack.attackerIdx].name} failed the challenge — no shot fired.`);
     G.pendingAttack=null;
+    G.radarPeeked=null;
     advanceTurn(true);
     renderGameScreen();
     return;
@@ -1644,6 +1725,37 @@ function resolveAttack() {
     cell.hit=true; G.extraTurnQueued=true;
     showReveal('🔄','EXTRA TURN!',`${attacker.name} earns a FREE extra shot — fire again!`,'#2ecc71');
     addLog(`🔄 ${attacker.name} found an EXTRA TURN at ${key}!`);
+  } else if(cell.type==='radar'){
+    cell.hit=true;
+    // Pick 3 random unhit cells on the attacker's CHOSEN enemy (defenderIdx)
+    const allKeys=ROWS.flatMap(r=>COLS.map(c=>`${r}${c}`));
+    const unhit=allKeys.filter(k=>!defender.grid[k].hit);
+    const peeked=[];
+    const pool=[...unhit].sort(()=>Math.random()-0.5);
+    for(let i=0;i<Math.min(3,pool.length);i++) peeked.push(pool[i]);
+    G.radarPeeked={defenderIdx, keys:peeked};
+    const shipCount=peeked.filter(k=>defender.grid[k].type==='ship').length;
+    showReveal('🔍','RADAR SWEEP!',`${attacker.name} scans ${defender.name}'s grid — ${shipCount} ship cell${shipCount!==1?'s':''} spotted! Intel clears after next shot.`,'#4db8e8');
+    addLog(`🔍 ${attacker.name} used RADAR on ${defender.name} — ${shipCount} ship cell${shipCount!==1?'s':''} revealed!`);
+    G.extraTurnQueued=true; // attacker gets to act on the info immediately
+  } else if(cell.type==='repair'){
+    cell.hit=true;
+    // Restore 1 random hit ship cell on DEFENDER's own grid
+    const hitShipCells=Object.keys(defender.grid).filter(k=>defender.grid[k].hit && defender.grid[k].shipId!==null);
+    if(hitShipCells.length>0){
+      const repairKey=hitShipCells[Math.floor(Math.random()*hitShipCells.length)];
+      defender.grid[repairKey].hit=false;
+      showReveal('🔧','REPAIR!',`${defender.name} repairs a damaged ship cell at ${repairKey} — back in action!`,'#2ecc71');
+      addLog(`🔧 ${attacker.name} found REPAIR at ${key} — ${defender.name} restores cell ${repairKey}!`);
+    } else {
+      showReveal('🔧','REPAIR — NO DAMAGE!',`${defender.name} found a Repair kit but has no damage to fix yet!`,'#2ecc71');
+      addLog(`🔧 REPAIR found at ${key} — ${defender.name} has no damaged ships to fix.`);
+    }
+  } else if(cell.type==='doublestrike'){
+    cell.hit=true;
+    G.pendingDoubleStrike={defenderIdx};
+    showReveal('⚡','DOUBLE STRIKE!',`${attacker.name} triggers a DOUBLE STRIKE — 2 random cells on ${defender.name}'s grid will be hit automatically!`,'#f5c842');
+    addLog(`⚡ ${attacker.name} found DOUBLE STRIKE at ${key}!`);
   } else {
     cell.hit=true;
     showReveal('〇','MISS!',`Nothing there... ${attacker.name} missed!`,'#4db8e8');
@@ -1674,6 +1786,16 @@ function applyBombSplash(){
   G.pendingBombCenter=null; G.pendingBombDefender=null;
 }
 
+function applyDoubleStrike(){
+  const {defenderIdx}=G.pendingDoubleStrike;
+  const defender=G.teams[defenderIdx];
+  const allKeys=ROWS.flatMap(r=>COLS.map(c=>`${r}${c}`));
+  const unhit=allKeys.filter(k=>!defender.grid[k].hit).sort(()=>Math.random()-0.5);
+  const targets=unhit.slice(0,2);
+  targets.forEach(k=>{ defender.grid[k].hit=true; });
+  G.pendingDoubleStrike=null;
+}
+
 // ============================================================
 //  REVEAL → CONTINUE
 // ============================================================
@@ -1686,10 +1808,14 @@ function showReveal(icon,title,desc,color){
 function continueAfterReveal(){
   closeModal('reveal-modal');
   if(G.pendingBombCenter) applyBombSplash();
+  if(G.pendingDoubleStrike) applyDoubleStrike();
   checkEliminations();
   const winner=checkWin();
   if(winner){ showWin(winner); return; }
-  advanceTurn(!G.extraTurnQueued);
+  const wasExtraTurn=G.extraTurnQueued;
+  advanceTurn(!wasExtraTurn);
+  // Clear radar when a new team's turn starts (i.e. turn actually advanced)
+  if(!wasExtraTurn) G.radarPeeked=null;
   G.extraTurnQueued=false;
   G.pendingAttack=null; G.phase='idle'; G.pickingDefenderIdx=null;
   renderGameScreen();
