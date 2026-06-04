@@ -1,0 +1,1785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sea Raiders</title>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ocean-deep: #0a2a4a;
+    --ocean-mid: #0e3d6b;
+    --ocean-light: #1a6fa8;
+    --ocean-surface: #2196c4;
+    --ocean-foam: #4db8e8;
+    --gold: #f5c842;
+    --red: #e84040;
+    --red-light: #ff6b6b;
+    --green: #2ecc71;
+    --green-dark: #27ae60;
+    --purple: #9b59b6;
+    --orange: #e67e22;
+    --white: #f0f8ff;
+    --cell-bg: rgba(30,120,180,0.45);
+    --cell-border: rgba(100,200,255,0.22);
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family:'Nunito',sans-serif;
+    background:linear-gradient(160deg,#061828 0%,#0a2a4a 40%,#0e3d6b 100%);
+    min-height:100vh;
+    color:var(--white);
+    overflow-x:hidden;
+  }
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background:
+      radial-gradient(ellipse at 20% 80%,rgba(21,101,192,0.3) 0%,transparent 50%),
+      radial-gradient(ellipse at 80% 20%,rgba(0,150,200,0.2) 0%,transparent 50%);
+    pointer-events:none; z-index:0;
+  }
+  #app { position:relative; z-index:1; min-height:100vh; }
+  .screen { display:none; }
+  .screen.active { display:block; }
+
+  /* ===== SETUP ===== */
+  #setup-screen { max-width:820px; margin:0 auto; padding:36px 20px; }
+  .logo { text-align:center; margin-bottom:32px; }
+  .logo h1 {
+    font-family:'Bangers',cursive; font-size:66px; letter-spacing:4px;
+    color:var(--gold); text-shadow:4px 4px 0 #b8860b,0 0 30px rgba(245,200,66,0.4);
+    line-height:1;
+  }
+  .logo p { color:var(--ocean-foam); font-size:15px; font-weight:600; letter-spacing:2px; text-transform:uppercase; margin-top:6px; }
+
+  .setup-card {
+    background:rgba(10,42,74,0.88);
+    border:1px solid rgba(100,200,255,0.18);
+    border-radius:var(--radius); padding:24px; margin-bottom:18px;
+    backdrop-filter:blur(10px);
+  }
+  .setup-card h2 {
+    font-family:'Bangers',cursive; font-size:24px; letter-spacing:2px;
+    color:var(--gold); margin-bottom:16px; display:flex; align-items:center; gap:8px;
+  }
+
+  .form-row { display:flex; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap; }
+  label { font-weight:700; font-size:14px; color:var(--ocean-foam); }
+
+  input[type="text"], textarea, select {
+    background:rgba(30,120,180,0.3);
+    border:1px solid rgba(100,200,255,0.3);
+    border-radius:var(--radius-sm);
+    color:var(--white); font-family:'Nunito',sans-serif; font-size:15px; font-weight:600;
+    padding:8px 13px; outline:none; transition:border-color 0.2s;
+  }
+  input[type="text"]:focus, textarea:focus { border-color:var(--ocean-foam); }
+  input[type="text"] { flex:1; min-width:140px; }
+  textarea { width:100%; resize:vertical; min-height:85px; margin-top:6px; }
+
+  /* ─── stepper (– N +) ─── */
+  .stepper {
+    display:inline-flex; align-items:center; gap:0;
+    background:rgba(10,40,80,0.6);
+    border:1px solid rgba(100,200,255,0.3);
+    border-radius:10px; overflow:hidden;
+  }
+  .stepper button {
+    width:36px; height:36px; border:none; cursor:pointer;
+    background:rgba(30,100,170,0.5); color:var(--white);
+    font-size:18px; font-weight:900; font-family:'Nunito',sans-serif;
+    transition:background 0.15s; display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .stepper button:hover { background:rgba(33,150,196,0.7); }
+  .stepper button:active { transform:scale(0.92); }
+  .stepper .step-val {
+    min-width:36px; text-align:center; font-size:17px; font-weight:800;
+    color:var(--gold); padding:0 4px;
+  }
+
+  /* Teams */
+  .team-color-dot { width:13px; height:13px; border-radius:50%; flex-shrink:0; }
+
+  /* Ships */
+  .ship-config-row { display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+  .ship-config-row label { min-width:110px; font-size:14px; }
+
+  /* Power-ups card grid */
+  .pu-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+  .pu-card {
+    background:rgba(20,60,110,0.5);
+    border:2px solid rgba(100,200,255,0.18);
+    border-radius:12px; padding:16px 18px;
+    display:flex; flex-direction:column; gap:10px;
+    transition:border-color 0.2s;
+  }
+  .pu-card.active { border-color:rgba(100,200,255,0.5); }
+  .pu-card-top { display:flex; align-items:center; gap:10px; }
+  .pu-toggle-wrap { display:flex; align-items:center; gap:8px; flex:1; }
+  .toggle-switch { position:relative; width:44px; height:24px; flex-shrink:0; }
+  .toggle-switch input { opacity:0; width:0; height:0; }
+  .toggle-slider {
+    position:absolute; inset:0; background:rgba(30,80,130,0.6);
+    border-radius:24px; cursor:pointer; transition:background 0.2s;
+  }
+  .toggle-slider::before {
+    content:''; position:absolute; width:18px; height:18px; left:3px; top:3px;
+    background:white; border-radius:50%; transition:transform 0.2s;
+  }
+  .toggle-switch input:checked + .toggle-slider { background:var(--ocean-surface); }
+  .toggle-switch input:checked + .toggle-slider::before { transform:translateX(20px); }
+  .pu-name { font-weight:800; font-size:15px; }
+  .pu-desc { font-size:12px; color:var(--ocean-foam); line-height:1.4; }
+  .pu-count-row { display:flex; align-items:center; gap:10px; }
+  .pu-count-label { font-size:12px; font-weight:700; color:var(--ocean-foam); }
+
+  /* Speeches */
+  .speech-entry {
+    background:rgba(20,60,110,0.35); border:1px solid rgba(100,200,255,0.18);
+    border-radius:var(--radius-sm); padding:14px; margin-bottom:10px;
+  }
+  .speech-entry-header { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+  .speech-entry-header input[type="text"] { font-weight:800; }
+  .speech-timer-row {
+    display:flex; align-items:center; gap:10px; margin-top:10px; flex-wrap:wrap;
+  }
+  .speech-timer-row label { min-width:0; font-size:13px; }
+  .timer-display-val {
+    font-size:20px; font-weight:800; color:var(--gold);
+    min-width:52px; text-align:center;
+  }
+
+  .btn {
+    border:none; border-radius:var(--radius-sm); cursor:pointer;
+    font-family:'Nunito',sans-serif; font-weight:800; font-size:14px;
+    padding:9px 18px; transition:all 0.15s; display:inline-flex; align-items:center; gap:6px;
+  }
+  .btn:active { transform:scale(0.96); }
+  .btn-primary { background:linear-gradient(135deg,var(--ocean-surface),var(--ocean-light)); color:white; box-shadow:0 3px 12px rgba(33,150,196,0.4); }
+  .btn-primary:hover { box-shadow:0 3px 18px rgba(33,150,196,0.6); }
+  .btn-gold { background:linear-gradient(135deg,var(--gold),#d4a800); color:#1a0f00; box-shadow:0 4px 14px rgba(245,200,66,0.4); font-size:18px; padding:14px 36px; }
+  .btn-gold:hover { box-shadow:0 4px 24px rgba(245,200,66,0.6); }
+  .btn-danger { background:rgba(232,64,64,0.2); border:1px solid rgba(232,64,64,0.4); color:var(--red-light); padding:5px 11px; font-size:13px; }
+  .btn-danger:hover { background:rgba(232,64,64,0.35); }
+  .btn-sm { padding:5px 12px; font-size:13px; }
+  .btn-green { background:linear-gradient(135deg,var(--green),var(--green-dark)); color:white; box-shadow:0 3px 12px rgba(46,204,113,0.35); }
+  .btn-red { background:linear-gradient(135deg,var(--red),#b03030); color:white; box-shadow:0 3px 12px rgba(232,64,64,0.35); }
+
+  .start-row { display:flex; justify-content:center; margin-top:10px; }
+
+  /* ===== GAME SCREEN ===== */
+  #game-screen { padding:0; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+
+  .top-bar {
+    background:rgba(6,24,40,0.97);
+    border-bottom:2px solid rgba(100,200,255,0.14);
+    padding:10px 20px;
+    display:flex; align-items:center; justify-content:space-between;
+    flex-wrap:wrap; gap:8px;
+    backdrop-filter:blur(10px);
+    flex-shrink:0;
+    z-index:50;
+  }
+  .top-bar-logo { font-family:'Bangers',cursive; font-size:28px; color:var(--gold); letter-spacing:3px; text-shadow:2px 2px 0 #b8860b; }
+  .turn-indicator {
+    display:flex; align-items:center; gap:8px;
+    background:rgba(30,80,130,0.5);
+    border:1px solid rgba(100,200,255,0.25);
+    border-radius:30px; padding:7px 16px;
+  }
+  .turn-dot { width:12px; height:12px; border-radius:50%; animation:pulse-dot 1.2s ease-in-out infinite; }
+  @keyframes pulse-dot { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.4);opacity:0.7} }
+  .turn-label { font-family:'Bangers',cursive; font-size:20px; letter-spacing:1px; }
+  .top-bar-actions { display:flex; gap:7px; }
+
+  /* ── instruction banner ── */
+  .instruction-bar {
+    text-align:center; padding:7px 16px;
+    font-size:13px; font-weight:700; letter-spacing:0.5px;
+    flex-shrink:0;
+  }
+  .instruction-bar.phase-pick-team {
+    background:rgba(245,200,66,0.12);
+    color:var(--gold);
+    border-bottom:1px solid rgba(245,200,66,0.2);
+  }
+  .instruction-bar.phase-pick-cell {
+    background:rgba(232,64,64,0.12);
+    color:#ff8888;
+    border-bottom:1px solid rgba(232,64,64,0.2);
+  }
+
+  /* ── grids area fills the remaining space ── */
+  .grids-area {
+    flex:1;
+    display:flex;
+    flex-wrap:wrap;
+    gap:12px;
+    justify-content:center;
+    align-items:center;        /* vertical center */
+    padding:12px;
+    overflow:hidden;
+  }
+
+  /* Each panel takes equal share of the width, minus gaps */
+  .team-panel {
+    background:rgba(10,42,74,0.88);
+    border:2px solid rgba(100,200,255,0.15);
+    border-radius:var(--radius);
+    padding:12px;
+    /* flex sizing: panels share available width */
+    flex:1 1 0;
+    min-width:0;
+    max-width:560px;
+    display:flex;
+    flex-direction:column;
+    transition:border-color 0.25s, box-shadow 0.25s, opacity 0.25s;
+    backdrop-filter:blur(8px);
+  }
+  .team-panel.active-turn {
+    border-color:rgba(100,200,255,0.45);
+    box-shadow:0 0 22px rgba(100,200,255,0.12);
+  }
+  .team-panel.targetable {
+    border-color:rgba(232,64,64,0.6) !important;
+    box-shadow:0 0 22px rgba(232,64,64,0.2) !important;
+    cursor:crosshair;
+  }
+  .team-panel.targetable:hover { border-color:rgba(232,64,64,0.9) !important; }
+  .team-panel.eliminated { opacity:0.45; filter:grayscale(0.5); pointer-events:none; }
+
+  .team-panel-header {
+    display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;
+  }
+  .team-panel-left { display:flex; align-items:center; gap:8px; }
+  .team-icon {
+    width:34px; height:34px; border-radius:50%;
+    border:3px solid rgba(255,255,255,0.25);
+    display:flex; align-items:center; justify-content:center; font-size:16px;
+  }
+  .team-name-label { font-family:'Bangers',cursive; font-size:20px; letter-spacing:1px; }
+  .ship-counter {
+    background:rgba(30,80,130,0.5); border:1px solid rgba(100,200,255,0.28);
+    border-radius:20px; padding:4px 11px; font-size:13px; font-weight:700;
+    display:flex; align-items:center; gap:4px;
+  }
+
+  /* status strip under header */
+  .team-status-strip {
+    font-size:12px; font-weight:700; padding:5px 8px; border-radius:6px;
+    margin-bottom:8px; text-align:center; letter-spacing:0.5px;
+  }
+  .strip-your-turn { background:rgba(245,200,66,0.15); color:var(--gold); }
+  .strip-pick-target { background:rgba(232,64,64,0.15); color:#ff8888; }
+  .strip-waiting { background:rgba(30,80,130,0.3); color:rgba(200,220,255,0.45); }
+  .strip-eliminated { background:rgba(80,30,30,0.4); color:rgba(255,100,100,0.6); }
+
+  .shields-row { display:flex; gap:6px; flex-wrap:wrap; min-height:16px; margin-bottom:6px; }
+  .shield-badge {
+    background:rgba(155,89,182,0.3); border:1px solid rgba(155,89,182,0.5);
+    border-radius:12px; padding:2px 9px; font-size:11px; font-weight:700; color:#c39bd3;
+  }
+
+  /* ── Grid layout fills the panel ── */
+  .grid-wrap { flex:1; display:flex; flex-direction:column; }
+  .grid-labels-row { display:flex; align-items:center; padding-left:22px; margin-bottom:2px; }
+  .col-label { flex:1; text-align:center; font-size:11px; font-weight:800; color:var(--ocean-foam); opacity:0.65; }
+  .grid-row { display:flex; align-items:stretch; margin-bottom:3px; flex:1; }
+  .row-label { width:20px; font-size:11px; font-weight:800; color:var(--ocean-foam); opacity:0.65; flex-shrink:0; display:flex; align-items:center; }
+
+  .grid-cell {
+    flex:1;
+    /* maintain square via aspect-ratio; browser handles height */
+    aspect-ratio:1;
+    margin:2px;
+    border-radius:6px;
+    background:var(--cell-bg);
+    border:1px solid var(--cell-border);
+    cursor:default;
+    transition:all 0.13s;
+    display:flex; align-items:center; justify-content:center;
+    font-size:clamp(12px,1.4vw,20px);
+    position:relative;
+  }
+  .grid-cell.clickable { cursor:crosshair; }
+  .grid-cell.clickable:hover {
+    background:rgba(232,64,64,0.35) !important;
+    border-color:rgba(232,80,80,0.7) !important;
+    transform:scale(1.07); z-index:2;
+  }
+  .grid-cell.hit { background:rgba(232,64,64,0.5)!important; border-color:rgba(232,64,64,0.75)!important; cursor:default!important; }
+  .grid-cell.miss { background:rgba(25,55,90,0.45)!important; border-color:rgba(80,130,180,0.3)!important; cursor:default!important; }
+  .grid-cell.powerup-collected { background:rgba(245,200,66,0.22)!important; }
+
+  /* ===== MODALS ===== */
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:200; align-items:center; justify-content:center; backdrop-filter:blur(6px); }
+  .modal-overlay.open { display:flex; }
+  .modal {
+    background:linear-gradient(160deg,#0a2a4a,#0e3d6b);
+    border:1px solid rgba(100,200,255,0.28);
+    border-radius:var(--radius); padding:28px;
+    max-width:580px; width:92%;
+    box-shadow:0 20px 60px rgba(0,0,0,0.6);
+    animation:modal-in 0.22s ease;
+    max-height:92vh; overflow-y:auto;
+  }
+  @keyframes modal-in { from{transform:scale(0.9) translateY(18px);opacity:0} to{transform:scale(1) translateY(0);opacity:1} }
+  .modal-title { font-family:'Bangers',cursive; font-size:28px; letter-spacing:2px; color:var(--gold); margin-bottom:6px; display:flex; align-items:center; gap:8px; }
+  .modal-subtitle { color:var(--ocean-foam); font-size:14px; margin-bottom:18px; font-weight:600; }
+
+  /* speech select */
+  .speech-select-list { display:flex; flex-direction:column; gap:7px; margin-bottom:14px; max-height:280px; overflow-y:auto; }
+  .speech-select-item {
+    background:rgba(30,80,130,0.3); border:1px solid rgba(100,200,255,0.2);
+    border-radius:var(--radius-sm); padding:11px 15px; cursor:pointer;
+    transition:all 0.13s; display:flex; justify-content:space-between; align-items:center;
+  }
+  .speech-select-item:hover { background:rgba(30,100,180,0.4); border-color:rgba(100,200,255,0.4); }
+  .speech-select-item.selected { background:rgba(33,150,196,0.32); border-color:var(--ocean-foam); }
+  .speech-select-item .speech-name { font-weight:800; }
+  .speech-select-item .speech-meta { font-size:13px; color:var(--ocean-foam); }
+
+  /* challenge */
+  .speech-card {
+    background:rgba(255,255,255,0.055); border:1px solid rgba(100,200,255,0.18);
+    border-radius:var(--radius-sm); padding:18px; margin-bottom:16px;
+    font-size:16px; line-height:1.72; white-space:pre-wrap;
+    max-height:250px; overflow-y:auto;
+  }
+  .speech-card-title { font-family:'Bangers',cursive; font-size:19px; color:var(--gold); letter-spacing:1px; margin-bottom:8px; }
+  .timer-disp { text-align:center; margin:16px 0; }
+  .timer-number { font-family:'Bangers',cursive; font-size:78px; line-height:1; color:var(--gold); text-shadow:3px 3px 0 #b8860b; transition:color 0.3s; }
+  .timer-number.warning { color:var(--red-light); text-shadow:3px 3px 0 #8b0000; }
+  .timer-lbl { font-size:12px; font-weight:700; color:var(--ocean-foam); letter-spacing:2px; text-transform:uppercase; margin-top:-4px; }
+  .timer-bar-outer { height:7px; background:rgba(30,80,130,0.5); border-radius:7px; overflow:hidden; margin-top:8px; }
+  .timer-bar-inner { height:100%; background:linear-gradient(90deg,var(--ocean-foam),var(--gold)); border-radius:7px; transition:width 1s linear,background 0.3s; }
+  .timer-bar-inner.warning { background:linear-gradient(90deg,var(--red-light),var(--red)); }
+  .modal-actions { display:flex; gap:9px; justify-content:center; flex-wrap:wrap; margin-top:10px; }
+
+  /* reveal */
+  .hit-reveal { text-align:center; padding:8px 0; }
+  .hit-reveal .big-icon { font-size:68px; margin-bottom:8px; }
+  .hit-reveal h2 { font-family:'Bangers',cursive; font-size:38px; letter-spacing:2px; margin-bottom:5px; }
+  .hit-reveal p { color:var(--ocean-foam); font-size:15px; font-weight:600; }
+
+  /* settings */
+  .settings-speech-row { margin-bottom:16px; }
+  .settings-speech-row .title { font-weight:800; margin-bottom:8px; }
+
+  /* win */
+  #win-screen { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:300; align-items:center; justify-content:center; backdrop-filter:blur(8px); }
+  #win-screen.open { display:flex; }
+  .win-box { text-align:center; padding:44px 36px; max-width:500px; animation:modal-in 0.4s ease; }
+  .win-trophy { font-size:90px; margin-bottom:14px; animation:trophy-bounce 1s ease infinite; }
+  @keyframes trophy-bounce { 0%,100%{transform:translateY(0) rotate(-5deg)} 50%{transform:translateY(-13px) rotate(5deg)} }
+  .win-title { font-family:'Bangers',cursive; font-size:58px; letter-spacing:4px; color:var(--gold); text-shadow:4px 4px 0 #b8860b; margin-bottom:8px; }
+  .win-team { font-family:'Bangers',cursive; font-size:38px; letter-spacing:2px; margin-bottom:22px; }
+
+  /* toast */
+  #toast {
+    position:fixed; bottom:28px; left:50%;
+    transform:translateX(-50%) translateY(80px);
+    background:rgba(10,42,74,0.96); border:1px solid rgba(100,200,255,0.3);
+    border-radius:30px; padding:11px 26px; font-weight:700; font-size:14px;
+    z-index:400; transition:transform 0.3s ease;
+    backdrop-filter:blur(10px); pointer-events:none;
+  }
+  #toast.show { transform:translateX(-50%) translateY(0); }
+
+  /* log */
+  #game-log {
+    background:rgba(6,18,32,0.85); border-top:1px solid rgba(100,200,255,0.1);
+    padding:8px 18px; max-height:72px; overflow-y:auto;
+    font-size:12px; font-weight:600; color:var(--ocean-foam); flex-shrink:0;
+  }
+  .log-entry { padding:1px 0; }
+
+  ::-webkit-scrollbar { width:5px; }
+  ::-webkit-scrollbar-track { background:rgba(10,42,74,0.3); }
+  ::-webkit-scrollbar-thumb { background:rgba(100,200,255,0.3); border-radius:3px; }
+
+  @media(max-width:600px){
+    .logo h1{font-size:50px}
+    .modal{padding:18px}
+    .grids-area{flex-direction:column; align-items:center;}
+    .team-panel{max-width:100%;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ========== SETUP SCREEN ========== -->
+<div id="setup-screen" class="screen active">
+  <div class="logo">
+    <h1>⚓ Sea Raiders</h1>
+    <p>Debate Battleship — Classroom Edition</p>
+  </div>
+
+  <!-- Teams -->
+  <div class="setup-card">
+    <h2>🏴‍☠️ Teams</h2>
+    <div class="form-row">
+      <label>Number of Teams</label>
+      <div class="stepper">
+        <button onclick="changeTeamCount(-1)">−</button>
+        <span class="step-val" id="team-count-val">2</span>
+        <button onclick="changeTeamCount(1)">+</button>
+      </div>
+    </div>
+    <div id="team-names-container"></div>
+  </div>
+
+  <!-- Ships -->
+  <div class="setup-card">
+    <h2>🚢 Ships per Team</h2>
+    <p style="color:var(--ocean-foam);font-size:13px;margin-bottom:14px;">Each team gets identical ships, placed randomly on their grid.</p>
+    <div id="ships-config">
+      <div class="ship-config-row">
+        <label>Ship 1 — Size:</label>
+        <div class="stepper">
+          <button onclick="changeShipSize(this,-1)">−</button>
+          <span class="step-val">3</span>
+          <button onclick="changeShipSize(this,1)">+</button>
+        </div>
+        <span style="color:var(--ocean-foam);font-size:13px">cells</span>
+        <button class="btn btn-danger btn-sm" onclick="removeShip(this)">✕ Remove</button>
+      </div>
+      <div class="ship-config-row">
+        <label>Ship 2 — Size:</label>
+        <div class="stepper">
+          <button onclick="changeShipSize(this,-1)">−</button>
+          <span class="step-val">2</span>
+          <button onclick="changeShipSize(this,1)">+</button>
+        </div>
+        <span style="color:var(--ocean-foam);font-size:13px">cells</span>
+        <button class="btn btn-danger btn-sm" onclick="removeShip(this)">✕ Remove</button>
+      </div>
+      <div class="ship-config-row">
+        <label>Ship 3 — Size:</label>
+        <div class="stepper">
+          <button onclick="changeShipSize(this,-1)">−</button>
+          <span class="step-val">1</span>
+          <button onclick="changeShipSize(this,1)">+</button>
+        </div>
+        <span style="color:var(--ocean-foam);font-size:13px">cells</span>
+        <button class="btn btn-danger btn-sm" onclick="removeShip(this)">✕ Remove</button>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="addShip()">+ Add Ship</button>
+  </div>
+
+  <!-- Power-ups -->
+  <div class="setup-card">
+    <h2>⚡ Power-Ups</h2>
+    <p style="color:var(--ocean-foam);font-size:13px;margin-bottom:14px;">Toggle each power-up on/off and set how many are hidden per team's grid.</p>
+    <div class="pu-grid">
+
+      <div class="pu-card active" id="pu-card-bomb">
+        <div class="pu-card-top">
+          <div class="pu-toggle-wrap">
+            <label class="toggle-switch">
+              <input type="checkbox" id="pu-bomb" checked onchange="togglePuCard('bomb')">
+              <span class="toggle-slider"></span>
+            </label>
+            <span class="pu-name">💣 Bomb</span>
+          </div>
+        </div>
+        <div class="pu-desc">Attacker blasts 3 cells in a cross pattern on the defender's grid.</div>
+        <div class="pu-count-row">
+          <span class="pu-count-label">Hidden per team:</span>
+          <div class="stepper">
+            <button onclick="changePuCount('bomb',-1)">−</button>
+            <span class="step-val" id="pu-bomb-val">1</span>
+            <button onclick="changePuCount('bomb',1)">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pu-card active" id="pu-card-shield">
+        <div class="pu-card-top">
+          <div class="pu-toggle-wrap">
+            <label class="toggle-switch">
+              <input type="checkbox" id="pu-shield" checked onchange="togglePuCard('shield')">
+              <span class="toggle-slider"></span>
+            </label>
+            <span class="pu-name">🛡️ Shield</span>
+          </div>
+        </div>
+        <div class="pu-desc">Defender earns a shield — their next incoming hit is automatically blocked.</div>
+        <div class="pu-count-row">
+          <span class="pu-count-label">Hidden per team:</span>
+          <div class="stepper">
+            <button onclick="changePuCount('shield',-1)">−</button>
+            <span class="step-val" id="pu-shield-val">1</span>
+            <button onclick="changePuCount('shield',1)">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pu-card active" id="pu-card-extraturn">
+        <div class="pu-card-top">
+          <div class="pu-toggle-wrap">
+            <label class="toggle-switch">
+              <input type="checkbox" id="pu-extraturn" checked onchange="togglePuCard('extraturn')">
+              <span class="toggle-slider"></span>
+            </label>
+            <span class="pu-name">🔄 Extra Turn</span>
+          </div>
+        </div>
+        <div class="pu-desc">Attacker earns a free extra shot immediately after this one.</div>
+        <div class="pu-count-row">
+          <span class="pu-count-label">Hidden per team:</span>
+          <div class="stepper">
+            <button onclick="changePuCount('extraturn',-1)">−</button>
+            <span class="step-val" id="pu-extraturn-val">1</span>
+            <button onclick="changePuCount('extraturn',1)">+</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Speeches -->
+  <div class="setup-card">
+    <h2>🎤 Debate Speech Cards</h2>
+    <p style="color:var(--ocean-foam);font-size:13px;margin-bottom:14px;">Students must read the speech card to earn a shot. Host judges pass/fail.</p>
+    <div id="speeches-container">
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 1 — Outdoor Play">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Children should play outside every day.
+R: This is important / because outdoor activity keeps children physically healthy / and mentally refreshed.
+E: For example, / children who play outside regularly / have stronger immune systems / and better concentration in class.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 2 — Smartphones in School">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Schools should ban smartphones in the classroom.
+R: The reason is / that smartphones distract students / and reduce their ability to focus.
+E: For instance, / studies show that students who use phones in class / score lower on tests / than those who do not.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 3 — Books vs. Television">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Reading books is more beneficial than watching television.
+R: This is significant / because reading actively builds vocabulary, / imagination, / and critical thinking.
+E: For example, / children who read for 20 minutes a day / are exposed to one million more words per year / than those who do not.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 4 — Homework Limits">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Homework should be limited to one hour per night.
+R: This is because students need time to rest, / exercise, / and pursue their own interests outside of school.
+E: For instance, / research shows that excessive homework / increases stress and anxiety in teenagers, / leading to worse academic performance.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 5 — Career Choice">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Parents should not choose their children's careers.
+R: The reason for this is / that every individual has the right / to follow their own passion and strengths.
+E: For example, / when young people choose careers they love, / they work harder, / perform better, / and feel more satisfied in life.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 6 — Children's Freedom">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Children should be given more freedom to make their own decisions.
+R: This is important / because making decisions independently / builds confidence and responsibility.
+E: For instance, / children who are allowed to choose their own activities / develop stronger problem-solving skills / and become more self-reliant adults.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 7 — Classroom Technology">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Technology in the classroom is beneficial / when used correctly.
+R: This is because technology / gives students access to a wider range of information / and makes learning more engaging.
+E: For example, / schools that use tablets and educational apps / report higher student motivation / and improved test results.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 8 — Mental Health Support">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Schools should provide free mental health support for all students.
+R: The reason is / that academic pressure, / social stress, / and personal challenges / seriously affect young people's wellbeing.
+E: For instance, / schools with counseling programs / report lower dropout rates / and higher student performance overall.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 9 — Education Funding (Challenge)">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Governments should invest more funding in public education.
+R: This is significant / because a well-educated population / drives economic growth, / reduces poverty, / and strengthens society as a whole.
+E: For example, / countries with the highest education budgets / consistently rank among the most innovative / and prosperous nations in the world.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 10 — Social Media (Boss Round)">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Although social media connects people globally, / it does more harm than good.
+R: This is because social media creates unrealistic expectations, / spreads misinformation rapidly, / and replaces meaningful face-to-face relationships.
+E: For instance, / teenagers who spend more than three hours a day on social media / report significantly higher rates of anxiety / and depression.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 11 — School Uniforms">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Students should wear school uniforms every day.
+R: This is because uniforms reduce social pressure / and create a sense of equality / among students of different backgrounds.
+E: For example, / schools with uniforms report fewer cases of bullying / related to clothing and appearance.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 12 — Longer Lunch Breaks">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Schools should have longer lunch breaks.
+R: The reason is / that students need adequate time to eat, / rest, / and reset their focus / before afternoon classes.
+E: For instance, / research shows that students who take proper breaks / perform significantly better / in the second half of the school day.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 13 — Physical Education">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Physical education should be a required subject in all schools.
+R: This is significant / because regular exercise improves not only physical health, / but also students' mental wellbeing / and academic performance.
+E: For example, / students who exercise three times a week / show higher levels of focus / and lower rates of anxiety.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 14 — Weekend Homework">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Homework on weekends should be banned.
+R: The reason for this is / that students need unstructured time / to recharge, / explore personal interests, / and spend quality time with family.
+E: For instance, / students without weekend homework / report lower stress levels / and return to school more motivated on Mondays.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 15 — Video Games">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Video games can be beneficial for young people.
+R: This is because certain games improve problem-solving skills, / strategic thinking, / and hand-eye coordination.
+E: For example, / studies show that students who play strategy games / perform better on tasks / requiring logical reasoning and planning.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 16 — AI in Education">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Artificial intelligence should be used to help students learn.
+R: The reason is / that AI can personalize education / by identifying each student's weaknesses / and providing targeted practice.
+E: For instance, / AI-powered learning apps / have helped students improve their English scores / by up to 30 percent in just three months.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 17 — Children &amp; Social Media">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Children under 13 should not be allowed to use social media.
+R: This is because young children are not yet emotionally prepared / to handle online criticism, / cyberbullying, / or addictive content algorithms.
+E: For example, / reports show a clear link between early social media use / and increased rates of depression in children aged 10 to 13.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 18 — Online vs. In-Person Learning">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Online learning is not as effective as in-person schooling.
+R: This is significant / because students learn better when they can interact directly with teachers / and collaborate face-to-face with classmates.
+E: For instance, / during periods of remote learning, / many students reported feeling isolated, / unmotivated, / and unable to focus at home.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 19 — Single-Use Plastics">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Single-use plastics should be completely banned.
+R: The reason is / that plastic waste pollutes oceans, / harms marine life, / and takes over 400 years to decompose in the environment.
+E: For example, / scientists estimate that by 2050, / there will be more plastic in the ocean / than fish, by weight.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 20 — Free Public Transport">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Public transport should be free for all citizens.
+R: This is because free transport encourages more people / to leave their cars at home, / reducing traffic congestion / and air pollution in cities.
+E: For instance, / cities like Tallinn in Estonia / introduced free public transport / and saw a 14 percent drop in private car usage within one year.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 21 — Zoos vs. Sanctuaries">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Zoos should be abolished and replaced with wildlife sanctuaries.
+R: The reason for this is / that animals in zoos live in confined, unnatural spaces / that cause chronic stress / and prevent natural behaviour.
+E: For example, / elephants in captivity / live an average of 17 years, / compared to 56 years in the wild.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 22 — Climate Change Education">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Every school should teach students about climate change.
+R: This is significant / because young people will face the worst consequences of climate change / and must be equipped / with knowledge to act.
+E: For instance, / student-led environmental movements / have already influenced government policies / in over 30 countries worldwide.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 23 — Screen Time Limits">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Parents should limit their children's screen time to two hours per day.
+R: This is because excessive screen time disrupts sleep, / reduces physical activity, / and negatively impacts children's social development.
+E: For example, / children who spend more than four hours daily on screens / show slower language development / and fewer social skills than their peers.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 24 — Teen Part-Time Jobs">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Teenagers should be encouraged to take part-time jobs.
+R: The reason is / that working part-time teaches teenagers real responsibility, / time management, / and the value of money.
+E: For instance, / teenagers with work experience / are more likely to succeed in university / and adapt quickly to professional environments.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 25 — Learning from Mistakes">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Children should not be punished for making mistakes.
+R: This is because mistakes are a natural and essential part of learning — / they build resilience, / creativity, / and problem-solving ability.
+E: For example, / the most successful inventors and innovators in history / failed hundreds of times / before achieving their breakthroughs.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 26 — Pressure on Young People">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Young people today face more pressure than previous generations.
+R: This is significant / because modern teenagers must manage academic demands, / social media expectations, / and uncertain career futures / all at the same time.
+E: For instance, / surveys show that over 60 percent of teenagers / report feeling regularly stressed / about their future.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 27 — Helping Poorer Nations (Challenge)">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Rich countries have a responsibility to help poorer nations.
+R: The reason for this is / that global poverty is not just a moral issue — / it affects international stability, / health security, / and economic growth for everyone.
+E: For example, / diseases that begin in under-resourced countries / can spread globally within weeks, / as seen during recent pandemic outbreaks.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 28 — Space Exploration (Challenge)">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Space exploration is a waste of money / that should be spent on Earth's problems.
+R: This is because billions of dollars spent on space missions / could instead fund clean water projects, / healthcare systems, / and education / for millions of people in need.
+E: For instance, / the cost of one Mars mission / could provide clean drinking water / to every person in sub-Saharan Africa / for over a decade.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 29 — Competition &amp; Inequality (Boss)">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: Although competition drives progress, / it also creates harmful inequality.
+R: This is because in highly competitive systems, / only those with existing advantages / — wealth, connections, and resources — / tend to succeed, / leaving others behind.
+E: For example, / in countries with extreme academic competition, / student mental health crises / have reached record levels / in the past decade.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+      <div class="speech-entry">
+        <div class="speech-entry-header">
+          <input type="text" value="Round 30 — Right to Education (Ultimate Boss)">
+          <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+        </div>
+        <textarea>A: The right to a quality education / should be guaranteed for every child on Earth.
+R: This is because education is not a privilege — / it is a fundamental human right / that unlocks economic opportunity, / social equality, / and personal freedom.
+E: For instance, / UNESCO data shows that every additional year of schooling / increases an individual's lifetime earnings by approximately 10 percent / and reduces poverty across entire communities.</textarea>
+        <div class="speech-timer-row">
+          <label>⏱ Timer:</label>
+          <div class="stepper">
+            <button onclick="changeSpeechTimer(this,-5)">−</button>
+            <span class="step-val timer-display-val">20</span>
+            <button onclick="changeSpeechTimer(this,5)">+</button>
+          </div>
+          <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+        </div>
+      </div>
+
+    </div>
+    <button class="btn btn-primary" style="margin-top:8px" onclick="addSpeech()">+ Add Speech Card</button>
+  </div>
+
+  <div class="start-row">
+    <button class="btn btn-gold" onclick="startGame()">⚓ Launch Game!</button>
+  </div>
+</div>
+
+<!-- ========== GAME SCREEN ========== -->
+<div id="game-screen" class="screen">
+  <div class="top-bar">
+    <div class="top-bar-logo">⚓ Sea Raiders</div>
+    <div class="turn-indicator">
+      <div class="turn-dot" id="turn-dot"></div>
+      <div class="turn-label" id="turn-label">Team 1's Turn</div>
+    </div>
+    <div class="top-bar-actions">
+      <button class="btn btn-primary btn-sm" onclick="openSettings()">⚙️ Timers</button>
+      <button class="btn btn-danger btn-sm" onclick="confirmNewGame()">↩ New Game</button>
+    </div>
+  </div>
+  <div class="instruction-bar phase-pick-team" id="instruction-bar">
+    🎯 Click any cell on an enemy grid to attack!
+  </div>
+  <div class="grids-area" id="grids-area"></div>
+  <div id="game-log"></div>
+</div>
+
+<!-- ===== MODALS ===== -->
+
+<!-- Speech Draw Modal (random card shown before challenge) -->
+<div class="modal-overlay" id="speech-select-modal">
+  <div class="modal" style="max-width:480px;text-align:center">
+    <div class="modal-title" style="justify-content:center">🎴 Card Drawn!</div>
+    <div class="modal-subtitle" id="speech-select-subtitle" style="text-align:center"></div>
+    <div style="background:rgba(245,200,66,0.12);border:2px solid rgba(245,200,66,0.35);border-radius:12px;padding:16px 20px;margin-bottom:18px">
+      <div style="font-family:'Bangers',cursive;font-size:22px;color:var(--gold);letter-spacing:1px;margin-bottom:4px" id="drawn-card-title"></div>
+      <div style="font-size:13px;color:var(--ocean-foam);font-weight:700">⏱ <span id="drawn-card-timer"></span> seconds</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="startChallenge()">▶ Start Timer</button>
+      <button class="btn btn-danger" onclick="cancelAttack()">✕ Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Challenge -->
+<div class="modal-overlay" id="challenge-modal">
+  <div class="modal">
+    <div class="modal-title">⚔️ Challenge!</div>
+    <div class="modal-subtitle" id="challenge-subtitle"></div>
+    <div class="speech-card">
+      <div class="speech-card-title" id="challenge-speech-title"></div>
+      <div id="challenge-speech-text"></div>
+    </div>
+    <div class="timer-disp">
+      <div class="timer-number" id="timer-number">45</div>
+      <div class="timer-lbl">SECONDS REMAINING</div>
+      <div class="timer-bar-outer"><div class="timer-bar-inner" id="timer-bar"></div></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-green" onclick="judgeResult(true)">✅ Pass — Fire!</button>
+      <button class="btn btn-red" onclick="judgeResult(false)">❌ Fail — Miss</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reveal -->
+<div class="modal-overlay" id="reveal-modal">
+  <div class="modal" style="max-width:420px">
+    <div class="hit-reveal" id="reveal-content"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="continueAfterReveal()">Continue ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <div class="modal-title">⚙️ Speech Timers</div>
+    <p style="color:var(--ocean-foam);font-size:13px;margin-bottom:16px">Adjust timers mid-game. Changes apply to the next challenge.</p>
+    <div id="settings-speech-list"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="closeModal('settings-modal')">✓ Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Win -->
+<div id="win-screen">
+  <div class="win-box">
+    <div class="win-trophy">🏆</div>
+    <div class="win-title">VICTORY!</div>
+    <div class="win-team" id="win-team-name"></div>
+    <button class="btn btn-gold" onclick="confirmNewGame()">Play Again</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============================================================
+//  CONSTANTS
+// ============================================================
+const ROWS = ['A','B','C','D','E'];
+const COLS = [1,2,3,4,5];
+const TEAM_COLORS  = ['#e84040','#f5c842','#2ecc71','#4db8e8','#9b59b6','#e67e22'];
+const TEAM_ICONS   = ['☠️','⚓','🏴‍☠️','⛵','🦜','🐙'];
+
+// ============================================================
+//  SETUP HELPERS
+// ============================================================
+let teamCount = 2;
+
+function changeTeamCount(delta) {
+  teamCount = Math.min(6, Math.max(2, teamCount + delta));
+  document.getElementById('team-count-val').textContent = teamCount;
+  syncTeamNameRows();
+}
+
+function syncTeamNameRows() {
+  const container = document.getElementById('team-names-container');
+  const rows = container.querySelectorAll('.form-row');
+  while (rows.length > teamCount) container.removeChild(container.lastElementChild);
+  for (let i = container.querySelectorAll('.form-row').length; i < teamCount; i++) {
+    const row = document.createElement('div');
+    row.className = 'form-row';
+    row.innerHTML = `
+      <div class="team-color-dot" style="background:${TEAM_COLORS[i]}"></div>
+      <label style="min-width:80px">Team ${i+1}</label>
+      <input type="text" placeholder="Team ${i+1}" value="Team ${i+1}">
+    `;
+    container.appendChild(row);
+  }
+}
+syncTeamNameRows();
+
+// Ship stepper helpers
+function changeShipSize(btn, delta) {
+  const valEl = btn.closest('.stepper').querySelector('.step-val');
+  let v = parseInt(valEl.textContent) + delta;
+  v = Math.min(5, Math.max(1, v));
+  valEl.textContent = v;
+}
+
+function addShip() {
+  const container = document.getElementById('ships-config');
+  const n = container.querySelectorAll('.ship-config-row').length + 1;
+  const div = document.createElement('div');
+  div.className = 'ship-config-row';
+  div.innerHTML = `
+    <label>Ship ${n} — Size:</label>
+    <div class="stepper">
+      <button onclick="changeShipSize(this,-1)">−</button>
+      <span class="step-val">1</span>
+      <button onclick="changeShipSize(this,1)">+</button>
+    </div>
+    <span style="color:var(--ocean-foam);font-size:13px">cells</span>
+    <button class="btn btn-danger btn-sm" onclick="removeShip(this)">✕ Remove</button>
+  `;
+  container.appendChild(div);
+  relabelShips();
+}
+
+function removeShip(btn) {
+  btn.closest('.ship-config-row').remove();
+  relabelShips();
+}
+
+function relabelShips() {
+  document.querySelectorAll('#ships-config .ship-config-row').forEach((r, i) => {
+    r.querySelector('label').textContent = `Ship ${i+1} — Size:`;
+  });
+}
+
+// Power-up helpers
+function togglePuCard(name) {
+  const card = document.getElementById(`pu-card-${name}`);
+  const on = document.getElementById(`pu-${name}`).checked;
+  card.classList.toggle('active', on);
+}
+
+function changePuCount(name, delta) {
+  const el = document.getElementById(`pu-${name}-val`);
+  let v = parseInt(el.textContent) + delta;
+  v = Math.min(5, Math.max(1, v));
+  el.textContent = v;
+}
+
+// Speech timer stepper
+function changeSpeechTimer(btn, delta) {
+  const valEl = btn.closest('.stepper').querySelector('.step-val');
+  let v = parseInt(valEl.textContent) + delta;
+  v = Math.min(120, Math.max(5, v));
+  valEl.textContent = v;
+}
+
+function addSpeech() {
+  const container = document.getElementById('speeches-container');
+  const div = document.createElement('div');
+  div.className = 'speech-entry';
+  div.innerHTML = `
+    <div class="speech-entry-header">
+      <input type="text" placeholder="Speech title..." value="New Speech Card">
+      <button class="btn btn-danger btn-sm" onclick="removeSpeech(this)">✕</button>
+    </div>
+    <textarea placeholder="Paste speech text here..."></textarea>
+    <div class="speech-timer-row">
+      <label>⏱ Timer:</label>
+      <div class="stepper">
+        <button onclick="changeSpeechTimer(this,-5)">−</button>
+        <span class="step-val timer-display-val">45</span>
+        <button onclick="changeSpeechTimer(this,5)">+</button>
+      </div>
+      <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+    </div>`;
+  container.appendChild(div);
+}
+
+function removeSpeech(btn) {
+  btn.closest('.speech-entry').remove();
+}
+
+// ============================================================
+//  GAME STATE
+// ============================================================
+let G = {};
+
+// ============================================================
+//  GAME START
+// ============================================================
+function startGame() {
+  // Teams
+  const names = Array.from(document.querySelectorAll('#team-names-container input[type="text"]'))
+    .map((el,i) => el.value.trim() || `Team ${i+1}`);
+
+  // Ships
+  const shipSizes = Array.from(document.querySelectorAll('#ships-config .ship-config-row'))
+    .map(r => parseInt(r.querySelector('.step-val').textContent) || 1);
+  if (!shipSizes.length) { showToast('⚠️ Add at least one ship!'); return; }
+  if (shipSizes.reduce((a,b)=>a+b,0) > 20) { showToast('⚠️ Too many ship cells! Max 20.'); return; }
+
+  // Power-ups
+  const powerups = [];
+  ['bomb','shield','extraturn'].forEach(name => {
+    if (document.getElementById(`pu-${name}`).checked) {
+      const cnt = parseInt(document.getElementById(`pu-${name}-val`).textContent) || 1;
+      for (let i=0;i<cnt;i++) powerups.push({ type:name, icon: name==='bomb'?'💣':name==='shield'?'🛡️':'🔄', label: name==='bomb'?'Bomb':name==='shield'?'Shield':'Extra Turn' });
+    }
+  });
+  if (shipSizes.reduce((a,b)=>a+b,0) + powerups.length > 25) { showToast('⚠️ Ships + power-ups exceed 5×5 grid!'); return; }
+
+  // Speeches
+  const speeches = Array.from(document.querySelectorAll('.speech-entry')).map(entry => ({
+    title: entry.querySelector('input[type="text"]').value.trim() || 'Speech',
+    text:  entry.querySelector('textarea').value.trim(),
+    timer: parseInt(entry.querySelector('.timer-display-val').textContent) || 45,
+  }));
+  if (!speeches.length) { showToast('⚠️ Add at least one speech card!'); return; }
+
+  G = {
+    teams: names.map((name,i) => ({
+      id:i, name, color:TEAM_COLORS[i], icon:TEAM_ICONS[i],
+      grid: buildGrid(shipSizes, powerups),
+      shields:0, alive:true,
+    })),
+    shipSizes, powerups, speeches,
+    currentTeamIdx:0,
+    pendingAttack:null,
+    extraTurnQueued:false,
+    pendingBombCenter:null, pendingBombDefender:null,
+    log:[],
+    phase:'idle', // idle | picking-cell
+    pickingDefenderIdx:null,
+  };
+
+  renderGameScreen();
+  showScreen('game-screen');
+}
+
+// ============================================================
+//  GRID BUILDER
+// ============================================================
+function buildGrid(shipSizes, powerupDefs) {
+  const cells = {};
+  ROWS.forEach(r => COLS.forEach(c => { cells[`${r}${c}`]={type:'empty',hit:false,shipId:null}; }));
+  const allKeys = ROWS.flatMap(r=>COLS.map(c=>`${r}${c}`));
+  const taken = new Set();
+
+  shipSizes.forEach((size,shipId) => {
+    let placed=false, attempts=0;
+    while (!placed && attempts<300) {
+      attempts++;
+      const horiz = Math.random()<0.5;
+      const sr = Math.floor(Math.random()*5), sc=Math.floor(Math.random()*5);
+      const coords=[]; let valid=true;
+      for(let i=0;i<size;i++){
+        const r=horiz?sr:sr+i, c=horiz?sc+i:sc;
+        if(r>=5||c>=5){valid=false;break;}
+        const k=`${ROWS[r]}${c+1}`;
+        if(taken.has(k)){valid=false;break;}
+        coords.push(k);
+      }
+      if(valid){ coords.forEach(k=>{cells[k]={type:'ship',hit:false,shipId};taken.add(k);}); placed=true; }
+    }
+    if(!placed){ const k=allKeys.find(k=>!taken.has(k)); if(k){cells[k]={type:'ship',hit:false,shipId};taken.add(k);} }
+  });
+
+  powerupDefs.forEach(pu => {
+    const free=allKeys.filter(k=>!taken.has(k)); if(!free.length) return;
+    const k=free[Math.floor(Math.random()*free.length)];
+    cells[k]={type:pu.type,hit:false,shipId:null}; taken.add(k);
+  });
+  return cells;
+}
+
+// ============================================================
+//  RENDER
+// ============================================================
+function renderGameScreen() {
+  const area = document.getElementById('grids-area');
+  area.innerHTML='';
+
+  const currentTeam = G.teams[G.currentTeamIdx];
+  const bar = document.getElementById('instruction-bar');
+
+  if (G.phase==='picking-cell') {
+    const defName = G.teams[G.pickingDefenderIdx].name;
+    bar.className='instruction-bar phase-pick-cell';
+    bar.textContent=`🎯 Click a cell on ${defName}'s grid to fire! (or click another team's grid)`;
+  } else {
+    bar.className='instruction-bar phase-pick-team';
+    bar.textContent=`🎯 ${currentTeam.name}'s turn — click any cell on an ENEMY grid to attack!`;
+  }
+
+  G.teams.forEach((team,tidx)=>{
+    const isMyTurn = tidx===G.currentTeamIdx;
+    const isTarget = G.phase==='picking-cell' && tidx===G.pickingDefenderIdx;
+    const canBeTargeted = !isMyTurn && team.alive && currentTeam.alive;
+
+    const panel = document.createElement('div');
+    panel.className='team-panel'
+      +(isMyTurn?' active-turn':'')
+      +(isTarget?' targetable':'')
+      +(!team.alive?' eliminated':'');
+    if(isMyTurn) { panel.style.borderColor=team.color; panel.style.boxShadow=`0 0 22px ${team.color}30`; }
+
+    // status strip
+    let stripCls='team-status-strip ', stripTxt='';
+    if(!team.alive){ stripCls+='strip-eliminated'; stripTxt='💀 Eliminated'; }
+    else if(isMyTurn){ stripCls+='strip-your-turn'; stripTxt='🎯 Your Turn — attack an enemy grid!'; }
+    else if(isTarget){ stripCls+='strip-pick-target'; stripTxt='🎯 Pick a cell to fire!'; }
+    else { stripCls+='strip-waiting'; stripTxt='⏳ Waiting...'; }
+
+    const shipCount = countShipsAlive(team);
+    const shieldsHtml = team.shields>0
+      ? `<div class="shields-row"><span class="shield-badge">🛡️ ${team.shields} shield${team.shields>1?'s':''}</span></div>`
+      : '<div class="shields-row"></div>';
+
+    panel.innerHTML=`
+      <div class="team-panel-header">
+        <div class="team-panel-left">
+          <div class="team-icon" style="background:${team.color}28;border-color:${team.color}77">${team.icon}</div>
+          <div class="team-name-label" style="color:${team.color}">${team.name}</div>
+        </div>
+        <div class="ship-counter">🚢 ${shipCount}</div>
+      </div>
+      ${shieldsHtml}
+      <div class="${stripCls}">${stripTxt}</div>
+      <div class="grid-wrap">
+        <div class="grid-labels-row">${COLS.map(c=>`<div class="col-label">${c}</div>`).join('')}</div>
+        ${ROWS.map(row=>`
+          <div class="grid-row">
+            <div class="row-label">${row}</div>
+            ${COLS.map(col=>{
+              const key=`${row}${col}`;
+              const cell=team.grid[key];
+              let cls='grid-cell', icon='';
+              if(cell.hit){
+                if(cell.type==='ship'){cls+=' hit';icon='💥';}
+                else if(['bomb','shield','extraturn'].includes(cell.type)){cls+=' powerup-collected';icon=cell.type==='bomb'?'💣':cell.type==='shield'?'🛡️':'🔄';}
+                else{cls+=' miss';icon='〇';}
+              }
+              // clickable: any enemy cell not yet hit, on any enemy grid, when it's your turn
+              const clickable = !isMyTurn && team.alive && currentTeam.alive && !cell.hit;
+              if(clickable) cls+=' clickable';
+              return `<div class="${cls}" onclick="${clickable?`clickCell(${tidx},'${row}',${col})`:''}">
+                <span>${icon}</span></div>`;
+            }).join('')}
+          </div>`).join('')}
+      </div>
+    `;
+    area.appendChild(panel);
+  });
+
+  document.getElementById('turn-dot').style.background=currentTeam.color;
+  document.getElementById('turn-label').textContent=`${currentTeam.name}'s Turn`;
+}
+
+// ============================================================
+//  ATTACK FLOW — direct cell click → random card draw
+// ============================================================
+let selectedSpeechIdx=0;
+
+function clickCell(defenderIdx, row, col) {
+  const key=`${row}${col}`;
+  const attacker=G.teams[G.currentTeamIdx];
+  const defender=G.teams[defenderIdx];
+  const cell=defender.grid[key];
+  if(cell.hit||!defender.alive||!attacker.alive) return;
+
+  // Lock in the target
+  G.phase='picking-cell';
+  G.pickingDefenderIdx=defenderIdx;
+  G.pendingAttack={ attackerIdx:G.currentTeamIdx, defenderIdx, row, col, key };
+
+  // Pick a random speech card
+  selectedSpeechIdx = Math.floor(Math.random() * G.speeches.length);
+  const sp = G.speeches[selectedSpeechIdx];
+
+  // Show drawn-card modal
+  document.getElementById('speech-select-subtitle').innerHTML=
+    `<strong style="color:${attacker.color}">${attacker.icon} ${attacker.name}</strong> fires at 
+     <strong style="color:${defender.color}">${defender.icon} ${defender.name}</strong> — cell <strong>${key}</strong>`;
+  document.getElementById('drawn-card-title').textContent = sp.title;
+  document.getElementById('drawn-card-timer').textContent = sp.timer;
+  openModal('speech-select-modal');
+}
+
+function cancelAttack() {
+  G.phase='idle';
+  G.pickingDefenderIdx=null;
+  G.pendingAttack=null;
+  closeModal('speech-select-modal');
+  renderGameScreen();
+}
+
+// ============================================================
+//  CHALLENGE
+// ============================================================
+let timerInterval=null, timerRemaining=0, timerTotal=0;
+
+function startChallenge() {
+  closeModal('speech-select-modal');
+  const sp=G.speeches[selectedSpeechIdx];
+  const attacker=G.teams[G.pendingAttack.attackerIdx];
+  const defender=G.teams[G.pendingAttack.defenderIdx];
+  document.getElementById('challenge-subtitle').innerHTML=
+    `<strong style="color:${attacker.color}">${attacker.icon} ${attacker.name}</strong> fires at 
+     <strong style="color:${defender.color}">${defender.icon} ${defender.name}</strong> — cell <strong>${G.pendingAttack.key}</strong>`;
+  document.getElementById('challenge-speech-title').textContent=sp.title;
+  document.getElementById('challenge-speech-text').textContent=sp.text;
+  timerTotal=sp.timer; timerRemaining=sp.timer;
+  updateTimerDisplay();
+  clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{ timerRemaining--; updateTimerDisplay(); if(timerRemaining<=0) clearInterval(timerInterval); },1000);
+  openModal('challenge-modal');
+}
+
+function updateTimerDisplay() {
+  const el=document.getElementById('timer-number');
+  const bar=document.getElementById('timer-bar');
+  el.textContent=Math.max(0,timerRemaining);
+  bar.style.width=Math.max(0,(timerRemaining/timerTotal)*100)+'%';
+  const warn=timerRemaining<=10;
+  el.classList.toggle('warning',warn);
+  bar.classList.toggle('warning',warn);
+}
+
+function judgeResult(pass) {
+  clearInterval(timerInterval);
+  closeModal('challenge-modal');
+  G.phase='idle'; G.pickingDefenderIdx=null;
+
+  if(!pass){
+    addLog(`❌ ${G.teams[G.pendingAttack.attackerIdx].name} failed the challenge — no shot fired.`);
+    G.pendingAttack=null;
+    advanceTurn(true);
+    renderGameScreen();
+    return;
+  }
+  resolveAttack();
+}
+
+// ============================================================
+//  RESOLVE
+// ============================================================
+function resolveAttack() {
+  const {attackerIdx,defenderIdx,key}=G.pendingAttack;
+  const attacker=G.teams[attackerIdx], defender=G.teams[defenderIdx];
+  const cell=defender.grid[key];
+
+  if(cell.type==='ship'){
+    if(defender.shields>0){
+      defender.shields--; cell.hit=true; cell.type='empty';
+      showReveal('🛡️','SHIELD BLOCKED!',`${defender.name}'s shield absorbed the hit! (${defender.shields} left)`,'#9b59b6');
+      addLog(`🛡️ ${attacker.name} hit ${defender.name} at ${key} — SHIELD blocked it!`);
+    } else {
+      cell.hit=true;
+      const sunk=isShipSunk(defender,cell.shipId);
+      if(sunk){
+        showReveal('💥','SHIP SUNK!',`${attacker.name} destroyed a ship on ${defender.name}'s grid!`,'#e84040');
+        addLog(`💥 ${attacker.name} SUNK a ship of ${defender.name} at ${key}!`);
+      } else {
+        showReveal('🔥','HIT!',`${attacker.name} hit a ship on ${defender.name}'s grid!`,'#e84040');
+        addLog(`🔥 ${attacker.name} HIT ${defender.name} at ${key}!`);
+      }
+    }
+  } else if(cell.type==='bomb'){
+    cell.hit=true;
+    G.pendingBombCenter=key; G.pendingBombDefender=defenderIdx;
+    showReveal('💣','BOMB!',`${attacker.name} triggered a BOMB — 3 cells will explode on ${defender.name}'s grid!`,'#e67e22');
+    addLog(`💣 ${attacker.name} hit a BOMB at ${key}!`);
+  } else if(cell.type==='shield'){
+    cell.hit=true; defender.shields++;
+    showReveal('🛡️','SHIELD FOUND!',`${defender.name} gains a shield — their next hit is blocked!`,'#9b59b6');
+    addLog(`🛡️ ${attacker.name} found a SHIELD at ${key} — ${defender.name} gains protection!`);
+  } else if(cell.type==='extraturn'){
+    cell.hit=true; G.extraTurnQueued=true;
+    showReveal('🔄','EXTRA TURN!',`${attacker.name} earns a FREE extra shot — fire again!`,'#2ecc71');
+    addLog(`🔄 ${attacker.name} found an EXTRA TURN at ${key}!`);
+  } else {
+    cell.hit=true;
+    showReveal('〇','MISS!',`Nothing there... ${attacker.name} missed!`,'#4db8e8');
+    addLog(`〇 ${attacker.name} missed at ${key} on ${defender.name}'s grid.`);
+  }
+  G.pendingAttack=null;
+}
+
+function isShipSunk(team,shipId){
+  return Object.values(team.grid).every(c=>c.shipId!==shipId||c.hit);
+}
+
+function countShipsAlive(team){
+  const ids=new Set(Object.values(team.grid).filter(c=>c.type==='ship'&&c.shipId!==null).map(c=>c.shipId));
+  let alive=ids.size;
+  ids.forEach(id=>{ if(isShipSunk(team,id)) alive--; });
+  return alive;
+}
+
+function applyBombSplash(){
+  const {pendingBombCenter:center,pendingBombDefender:didx}=G;
+  if(!center) return;
+  const defender=G.teams[didx];
+  const r=ROWS.indexOf(center[0]), c=parseInt(center[1])-1;
+  const candidates=[[r,c],[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(([rr,cc])=>rr>=0&&rr<5&&cc>=0&&cc<5);
+  let hits=0;
+  candidates.forEach(([rr,cc])=>{ if(hits>=3) return; const k=`${ROWS[rr]}${cc+1}`; if(!defender.grid[k].hit){defender.grid[k].hit=true;hits++;} });
+  G.pendingBombCenter=null; G.pendingBombDefender=null;
+}
+
+// ============================================================
+//  REVEAL → CONTINUE
+// ============================================================
+function showReveal(icon,title,desc,color){
+  document.getElementById('reveal-content').innerHTML=
+    `<div class="big-icon">${icon}</div><h2 style="color:${color}">${title}</h2><p>${desc}</p>`;
+  openModal('reveal-modal');
+}
+
+function continueAfterReveal(){
+  closeModal('reveal-modal');
+  if(G.pendingBombCenter) applyBombSplash();
+  checkEliminations();
+  const winner=checkWin();
+  if(winner){ showWin(winner); return; }
+  advanceTurn(!G.extraTurnQueued);
+  G.extraTurnQueued=false;
+  G.pendingAttack=null; G.phase='idle'; G.pickingDefenderIdx=null;
+  renderGameScreen();
+}
+
+// ============================================================
+//  TURNS / WIN
+// ============================================================
+function advanceTurn(doAdvance){
+  if(!doAdvance) return;
+  let next=(G.currentTeamIdx+1)%G.teams.length, loops=0;
+  while(!G.teams[next].alive&&loops<G.teams.length){ next=(next+1)%G.teams.length; loops++; }
+  G.currentTeamIdx=next;
+}
+
+function checkEliminations(){
+  G.teams.forEach(t=>{ if(!t.alive) return; if(countShipsAlive(t)===0){ t.alive=false; addLog(`💀 ${t.name} ELIMINATED — all ships sunk!`); } });
+}
+
+function checkWin(){
+  const alive=G.teams.filter(t=>t.alive);
+  if(alive.length===1) return alive[0];
+  if(alive.length===0) return G.teams[0];
+  return null;
+}
+
+function showWin(team){
+  document.getElementById('win-team-name').textContent=`${team.icon} ${team.name} WINS! ${team.icon}`;
+  document.getElementById('win-team-name').style.color=team.color;
+  document.getElementById('win-screen').classList.add('open');
+}
+
+// ============================================================
+//  SETTINGS (timer adjust mid-game)
+// ============================================================
+function openSettings(){
+  document.getElementById('settings-speech-list').innerHTML=G.speeches.map((sp,i)=>`
+    <div class="settings-speech-row">
+      <div class="title">${sp.title}</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="color:var(--ocean-foam);font-size:13px">⏱ Timer:</span>
+        <div class="stepper">
+          <button onclick="changeSettingsTimer(${i},-5)">−</button>
+          <span class="step-val" id="st-val-${i}">${sp.timer}</span>
+          <button onclick="changeSettingsTimer(${i},5)">+</button>
+        </div>
+        <span style="color:var(--ocean-foam);font-size:13px">seconds</span>
+      </div>
+    </div>`).join('');
+  openModal('settings-modal');
+}
+
+function changeSettingsTimer(i, delta){
+  const el=document.getElementById(`st-val-${i}`);
+  let v=parseInt(el.textContent)+delta;
+  v=Math.min(120,Math.max(5,v));
+  el.textContent=v;
+  G.speeches[i].timer=v;
+}
+
+// ============================================================
+//  UTILS
+// ============================================================
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+function addLog(msg){
+  const log=document.getElementById('game-log');
+  const d=document.createElement('div'); d.className='log-entry'; d.innerHTML=msg;
+  log.prepend(d); G.log.push(msg);
+}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function confirmNewGame(){
+  if(confirm('Start a new game? Current progress will be lost.')){
+    clearInterval(timerInterval);
+    document.getElementById('win-screen').classList.remove('open');
+    ['challenge-modal','reveal-modal','speech-select-modal','settings-modal'].forEach(closeModal);
+    showScreen('setup-screen');
+  }
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+</script>
+</body>
+</html>
